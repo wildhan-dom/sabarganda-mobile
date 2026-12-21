@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
+import 'package:kosong/services/api_service.dart';
 
 class ProfileController extends GetxController {
   final tempStorage = GetStorage();
@@ -18,12 +19,16 @@ class ProfileController extends GetxController {
     }
   }
 
-  void logout() {
-    // Hapus token dan data user dari penyimpanan lokal
-    tempStorage.remove('token');
-    tempStorage.remove('user');
-    
-    // Arahkan kembali ke halaman login dan hapus riwayat rute
-    Get.offAllNamed('/login');
+  Future<void> logout() async {
+    try {
+      if (ApiService.token.isNotEmpty) {
+        await ApiService.post('/logout');
+      }
+    } catch (_) {
+      // Tetap lanjut hapus sesi lokal meski server sedang offline
+    } finally {
+      ApiService.clearSession();
+      Get.offAllNamed('/login');
+    }
   }
 }

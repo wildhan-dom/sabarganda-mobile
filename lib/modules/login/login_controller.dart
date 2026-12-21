@@ -1,58 +1,101 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:http/http.dart' as http;
 import 'package:get_storage/get_storage.dart';
+import 'package:kosong/services/api_service.dart';
 
 class LoginController extends GetxController {
-  // Anda bisa meletakkan logika login di sini nantinya
-  var emailController = TextEditingController();
-  var passwordController = TextEditingController();
-  var isLoading = false.obs;
-
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+  final isLoading = false.obs;
   final tempStorage = GetStorage();
 
-  void login() async {
-    isLoading.value = true;
+  Future<void> login() async {
+    final email = emailController.text.trim();
+    final password = passwordController.text;
 
-    
-
-    try {
-      final response = await http.post(
-        Uri.parse('http://127.0.0.1:8000/api/login'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'email': emailController.text,
-          'password': passwordController.text,
-        }),
+    if (email.isEmpty || password.isEmpty) {
+      Get.snackbar(
+        'Validasi',
+        'Email dan password wajib diisi.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.orange.shade800,
+        colorText: Colors.white,
       );
-      final responseBody = jsonDecode(response.body);
-      if (response.statusCode == 200) { //[cite: 5]
-        tempStorage.write('user', responseBody['user']); //[cite: 5]
-        tempStorage.write('token', responseBody['access_token']); //[cite: 5]
-        Get.snackbar( //[cite: 5]
-          "Login Succeess", //[cite: 5]
-          "Welcome! " + responseBody['user']['name'], //[cite: 5]
-          snackPosition: SnackPosition.BOTTOM, //[cite: 5]
-          backgroundColor: Colors.green, //[cite: 5]
-          colorText: Colors.white, //[cite: 5]
+      return;
+    }
+
+    isLoading.value = true;
+    try {
+      final response = await ApiService.post(
+        '/login',
+        auth: false,
+        body: {
+          'email': email,
+          'password': password,
+        },
+      );
+
+      final responseBody = ApiService.decodeBody(response);
+
+      if (response.statusCode == 200) {
+        final userMap = responseBody['user'] is Map
+            ? Map<String, dynamic>.from(responseBody['user'])
+            : <String, dynamic>{};
+        final role = (userMap['role'] ?? '').toString().trim().toLowerCase();
+
+        if (!['spv', 'supervisor', 'owner'].contains(role)) {
+          Get.snackbar(
+            'Akses Ditolak',
+            'Aplikasi mobile hanya untuk SPV dan Owner.',
+            snackPosition: SnackPosition.BOTTOM,
+            backgroundColor: Colors.red,
+            colorText: Colors.white,
+          );
+          return;
+        }
+
+        tempStorage.write('user', userMap);
+        tempStorage.write('token', responseBody['access_token'] ?? '');
+
+        Get.snackbar(
+          'Login Berhasil',
+          'Selamat datang, ${userMap['name'] ?? 'User'}!',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green,
+          colorText: Colors.white,
         );
-        
-        // UBAH BARIS INI:
-        Get.offAllNamed('/main'); 
+
+        Get.offAllNamed('/main');
       } else {
         Get.snackbar(
-          "Login Failed",
-          "Please Check Your Username and Password!",
+          response.statusCode == 403 ? 'Akses Ditolak' : 'Login Gagal',
+          ApiService.extractMessage(
+            response,
+            'Periksa kembali email dan password Anda.',
+          ),
           snackPosition: SnackPosition.BOTTOM,
           backgroundColor: Colors.red,
           colorText: Colors.white,
         );
       }
-
-      debugPrint(response.body);
     } catch (e) {
-      debugPrint('eror: $e');
+      Get.snackbar(
+        'Koneksi Gagal',
+        'Tidak dapat terhubung ke server (${ApiService.baseUrl}).',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
+      debugPrint('Login error: $e');
+    } finally {
+      isLoading.value = false;
     }
+  }
+
+  @override
+  void onClose() {
+    emailController.dispose();
+    passwordController.dispose();
+    super.onClose();
   }
 }

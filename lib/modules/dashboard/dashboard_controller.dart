@@ -1,71 +1,75 @@
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
+import 'package:kosong/services/api_service.dart';
+
+typedef JsonMap = Map<String, dynamic>;
 
 class DashboardController extends GetxController {
-  final tempStorage = GetStorage();
-  
-  // State untuk menyimpan token dan data user yang sedang login
-  final token = ''.obs;
   final user = <String, dynamic>{}.obs;
+  final isLoading = true.obs;
+  final errorMessage = ''.obs;
 
-  // State untuk UI DashboardView
-  var isLoading = true.obs;
-  var totalUser = 0.obs;
-  var totalRuangan = 0.obs;
-  var totalBooking = 0.obs;
-  var ruanganTersedia = 0.obs;
+  final summary = <String, dynamic>{}.obs;
+  final costTrend = <JsonMap>[].obs;
+  final inventarisKondisi = <JsonMap>[].obs;
+  final approvalQueue = <JsonMap>[].obs;
+  final recentMaintenances = <JsonMap>[].obs;
 
   @override
   void onInit() {
     super.onInit();
-    _loadLocalData();
+    user.assignAll(ApiService.currentUser);
     fetchDashboardData();
   }
 
-  void _loadLocalData() {
-    // Mengambil token dan data user dari login sebelumnya
-    token.value = tempStorage.read('token') ?? ''; 
-    final storedUser = tempStorage.read('user');
-    
-    if (storedUser != null && storedUser is Map) {
-      user.assignAll(Map<String, dynamic>.from(storedUser));
+  Future<void> fetchDashboardData({bool showLoader = true}) async {
+    if (showLoader) {
+      isLoading.value = true;
+    }
+    errorMessage.value = '';
+
+    try {
+      final response = await ApiService.get('/dashboard');
+
+      if (response.statusCode == 200) {
+        final json = ApiService.decodeBody(response);
+        final rawData = json['data'];
+     final data = rawData is Map
+         ? Map<String, dynamic>.from(rawData)
+         : <String, dynamic>{};
+
+     final rawSummary = data['summary'];
+     summary.assignAll(
+       rawSummary is Map
+           ? Map<String, dynamic>.from(rawSummary)
+           : <String, dynamic>{},
+     );
+
+        costTrend.assignAll(_asList(data['cost_trend']));
+        inventarisKondisi.assignAll(_asList(data['inventaris_kondisi']));
+        approvalQueue.assignAll(_asList(data['approval_queue']));
+        recentMaintenances.assignAll(_asList(data['recent_maintenances']));
+      } else if (response.statusCode != 401) {
+        errorMessage.value = ApiService.extractMessage(
+          response,
+          'Gagal memuat data dashboard.',
+        );
+      }
+    } catch (_) {
+      errorMessage.value = 'Tidak dapat terhubung ke server Laravel.';
+    } finally {
+      isLoading.value = false;
     }
   }
 
-  void fetchDashboardData() async {
-    try {
-      isLoading(true);
-
-      // Gunakan 10.0.2.2 untuk emulator Android lokal
-      var url = Uri.parse('http://127.0.0.1:8000/api/dashboard');
-
-      var response = await http.get(
-        url,
-        headers: {
-          'Accept': 'application/json',
-          'Authorization': 'Bearer ${token.value}', // Autentikasi user
-        },
-      );
-
-      if (response.statusCode == 200) {
-        var jsonResponse = jsonDecode(response.body);
-        var data = jsonResponse['data'];
-
-        // Inject data dari Laravel ke variabel observabel Flutter
-        totalUser.value = data['total_user'] ?? 0;
-        totalRuangan.value = data['total_ruangan'] ?? 0;
-        totalBooking.value = data['total_booking'] ?? 0;
-        ruanganTersedia.value = data['ruangan_tersedia'] ?? 0;
-      } else if (response.statusCode == 401) {
-        Get.snackbar('Error', 'Sesi login telah habis. Silakan login kembali.');
-        Get.offAllNamed('/login'); // Arahkan ke rute login jika token tidak valid
+  List<JsonMap> _asList(dynamic raw) {
+    final result = <JsonMap>[];
+    if (raw is List) {
+      for (final item in raw) {
+        if (item is Map) {
+          result.add(Map<String, dynamic>.from(item));
+        }
       }
-    } catch (e) {
-      Get.snackbar('Koneksi Gagal', 'Tidak dapat terhubung ke server Laravel.');
-    } finally {
-      isLoading(false);
     }
+    return result;
   }
 }

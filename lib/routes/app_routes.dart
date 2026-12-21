@@ -1,7 +1,13 @@
 abstract class Routes {
-  static const LOGIN = '/login'; //[cite: 3]
-  static const REGISTER = '/register'; //[cite: 3]
-  static const DASHBOARD = '/dashboard'; //[cite: 3]
-  // Tambahan rute untuk Main Wrapper (Bottom Navigation Bar)
-  static const MAIN = '/main'; 
+  static const LOGIN = '/login';
+  static const REGISTER = '/register';
+  static const DASHBOARD = '/dashboard';
+  static const MAIN = '/main';
+
+  static const MAINTENANCES = '/maintenances';
+  static const MAINTENANCE_DETAIL = '/maintenances/detail';
+  static const UNITS = '/units';
+  static const UNIT_DETAIL = '/units/detail';
+  static const INVENTARIS = '/inventaris';
+  static const INVENTARIS_DETAIL = '/inventaris/detail';
 }
