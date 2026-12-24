@@ -29,21 +29,39 @@ class MaintenanceView extends GetView<MaintenanceController> {
               children: [
                 TextField(
                   controller: controller.searchController,
-                  onSubmitted: (_) => controller.fetchMaintenances(),
+                  textInputAction: TextInputAction.search,
+                  onChanged: controller.onSearchChanged,
+                  onSubmitted: (_) => controller.triggerSearchNow(),
                   style: const TextStyle(color: AppColors.navy),
                   decoration: InputDecoration(
                     hintText: 'Cari kategori kerusakan, unit, petugas...',
                     filled: true,
                     fillColor: Colors.white,
-                    prefixIcon: const Icon(Icons.search, color: AppColors.navy),
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.clear, color: AppColors.textMuted),
-                      onPressed: () {
-                        controller.searchController.clear();
-                        controller.fetchMaintenances();
-                      },
+                    prefixIcon: IconButton(
+                      tooltip: 'Cari',
+                      icon: const Icon(Icons.search, color: AppColors.navy),
+                      onPressed: controller.triggerSearchNow,
                     ),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                    suffixIconConstraints: const BoxConstraints(
+                      minWidth: 0,
+                      minHeight: 0,
+                    ),
+                    suffixIcon: Obx(
+                      () => controller.searchQuery.value.isEmpty
+                          ? const SizedBox.shrink()
+                          : IconButton(
+                              tooltip: 'Hapus pencarian',
+                              icon: const Icon(
+                                Icons.clear,
+                                color: AppColors.textMuted,
+                              ),
+                              onPressed: controller.clearSearch,
+                            ),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      vertical: 12,
+                      horizontal: 12,
+                    ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                       borderSide: BorderSide.none,
@@ -70,9 +88,7 @@ class MaintenanceView extends GetView<MaintenanceController> {
           Expanded(
             child: Obx(() {
               if (controller.isLoading.value) {
-                return const Center(
-                  child: CircularProgressIndicator(color: AppColors.navy),
-                );
+                return const _MaintenanceSkeletonList();
               }
               if (controller.items.isEmpty) {
                 return const Center(
@@ -248,5 +264,127 @@ class MaintenanceView extends GetView<MaintenanceController> {
         height: 56,
         color: AppColors.fieldFill,
         child: const Icon(Icons.build_outlined, color: AppColors.navy),
+      );
+}
+
+class _MaintenanceSkeletonList extends StatefulWidget {
+  const _MaintenanceSkeletonList();
+
+  @override
+  State<_MaintenanceSkeletonList> createState() =>
+      _MaintenanceSkeletonListState();
+}
+
+class _MaintenanceSkeletonListState extends State<_MaintenanceSkeletonList>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _shimmerController;
+
+  @override
+  void initState() {
+    super.initState();
+    _shimmerController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 200),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _shimmerController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _shimmerController,
+      builder: (context, _) {
+        final slide = -1.5 + (_shimmerController.value * 3.0);
+        final shimmerGradient = LinearGradient(
+          begin: Alignment(slide - 1.0, 0),
+          end: Alignment(slide + 1.0, 0),
+          colors: const [
+            Color(0xFFE2E8F0),
+            Color(0xFFF1F5F9),
+            Color(0xFFE2E8F0),
+          ],
+          stops: const [0.1, 0.5, 0.9],
+        );
+
+        return ListView.builder(
+          padding: const EdgeInsets.all(16),
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: 6,
+          itemBuilder: (context, index) => _SkeletonCard(
+            gradient: shimmerGradient,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _SkeletonCard extends StatelessWidget {
+  const _SkeletonCard({required this.gradient});
+
+  final LinearGradient gradient;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          _box(height: 56, width: 56, radius: 10),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FractionallySizedBox(
+                  widthFactor: 0.72,
+                  child: _box(height: 14, radius: 6),
+                ),
+                const SizedBox(height: 8),
+                FractionallySizedBox(
+                  widthFactor: 0.52,
+                  child: _box(height: 11, radius: 6),
+                ),
+                const SizedBox(height: 8),
+                _box(height: 20, width: 78, radius: 12),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          _box(height: 18, width: 18, radius: 4),
+        ],
+      ),
+    );
+  }
+
+  Widget _box({
+    required double height,
+    double? width,
+    required double radius,
+  }) =>
+      Container(
+        height: height,
+        width: width ?? double.infinity,
+        decoration: BoxDecoration(
+          gradient: gradient,
+          borderRadius: BorderRadius.circular(radius),
+        ),
       );
 }
